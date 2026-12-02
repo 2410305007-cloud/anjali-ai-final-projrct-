@@ -172,10 +172,13 @@ Defined in `backend/.env.example`:
 | Variable | Default / Example | Description |
 |----------|-------------------|-------------|
 | `PORT` | `5000` | Express server port |
-| `DB_HOST` | `localhost` | MySQL host |
+| `DB_HOST` | `localhost` | MySQL host (do not put your frontend URL here) |
+| `DB_PORT` | `3306` | MySQL port |
 | `DB_USER` | `root` | MySQL username |
 | `DB_PASSWORD` | `yourpassword` | MySQL password |
 | `DB_NAME` | `ironforge_db` | MySQL database name |
+| `DB_SSL` | `false` | Set `true` if your managed MySQL provider requires SSL |
+| `DATABASE_URL` | — | Optional MySQL URI (`mysql://user:pass@host:port/db`), overrides `DB_*` |
 | `JWT_SECRET` | — | Secret key for signing JWT tokens |
 | `JWT_EXPIRE` | `7d` | JWT expiration duration |
 | `EMAIL_HOST` | `smtp.gmail.com` | SMTP host for Nodemailer |

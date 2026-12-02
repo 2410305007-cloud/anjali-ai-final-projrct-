@@ -37,7 +37,14 @@ const getAllProducts = async (req, res, next) => {
       params.push(rating);
     }
     const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const orderClause = sort ? `ORDER BY ${sort.replace('_', ' ')}` : 'ORDER BY createdAt DESC';
+    const SORT_OPTIONS = {
+      price_asc: 'price ASC',
+      price_desc: 'price DESC',
+      rating_desc: 'rating DESC',
+      createdAt_desc: 'createdAt DESC',
+      newest: 'createdAt DESC',
+    };
+    const orderClause = `ORDER BY ${SORT_OPTIONS[sort] || 'createdAt DESC'}`;
 
     const [rows] = await pool.query(
       `SELECT * FROM products ${whereClause} ${orderClause} LIMIT ? OFFSET ?`,
