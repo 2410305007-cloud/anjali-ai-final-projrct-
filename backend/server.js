@@ -6,6 +6,7 @@ const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
 
+const pool = require('./config/db');
 const { initDB } = require('./models/index');
 const errorHandler = require('./middleware/errorHandler');
 
@@ -58,8 +59,24 @@ app.use('/api/payment',  paymentRoutes);
 app.use('/api/admin',    adminRoutes);
 
 /* ── Health Check ── */
+const dbStatus = { connected: false, error: null };
+
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: '🏋️ IronForge Athletics API is running!',
+    database: dbStatus.connected ? 'connected' : 'disconnected',
+  });
+});
+
 app.get('/api/health', (req, res) => {
-  res.json({ success: true, message: '🏋️ IronForge Athletics API is running!', timestamp: new Date().toISOString() });
+  res.json({
+    success: true,
+    message: '🏋️ IronForge Athletics API is running!',
+    database: dbStatus.connected ? 'connected' : 'disconnected',
+    ...(dbStatus.error ? { dbError: dbStatus.error } : {}),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 /* ── 404 Handler ── */
@@ -72,25 +89,40 @@ app.use(errorHandler);
 
 /* ── Start Server ── */
 const PORT = process.env.PORT || 5000;
+let retryTimer = null;
 
-const startServer = async () => {
+const connectAndInitDB = async () => {
   try {
     await initDB();
-    const server = app.listen(PORT, () => {
-      console.log(`\n🚀 IronForge Athletics Server running on port ${PORT}`);
-      console.log(`📡 API Base URL: http://localhost:${PORT}/api`);
-      console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}\n`);
-    });
-
-    // Graceful shutdown
-    process.on('SIGTERM', () => {
-      console.log('SIGTERM received. Shutting down gracefully...');
-      server.close(() => { console.log('Server closed.'); process.exit(0); });
-    });
+    dbStatus.connected = true;
+    dbStatus.error = null;
+    console.log(`✅ MySQL Connected Successfully (${pool.dbTarget})`);
   } catch (err) {
-    console.error('❌ Failed to start server:', err.message);
-    process.exit(1);
+    const formatted = pool.formatDbError(err);
+    dbStatus.connected = false;
+    dbStatus.error = formatted;
+    console.error(`❌ MySQL Connection Failed (${pool.dbTarget}): ${formatted}`);
+    if (!pool.configError) {
+      retryTimer = setTimeout(connectAndInitDB, 15000);
+    }
   }
+};
+
+const startServer = async () => {
+  const server = app.listen(PORT, () => {
+    console.log(`\n🚀 IronForge Athletics Server running on port ${PORT}`);
+    console.log(`📡 API Base URL: http://localhost:${PORT}/api`);
+    console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}\n`);
+  });
+
+  await connectAndInitDB();
+
+  // Graceful shutdown
+  process.on('SIGTERM', () => {
+    console.log('SIGTERM received. Shutting down gracefully...');
+    if (retryTimer) clearTimeout(retryTimer);
+    server.close(() => { console.log('Server closed.'); process.exit(0); });
+  });
 };
 
 startServer();
